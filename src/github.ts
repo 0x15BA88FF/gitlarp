@@ -177,6 +177,15 @@ export class GitHubRest implements GitHubReader {
     if (response.status === 404) {
       return { branch, commitSha: null, treeSha: null };
     }
+    if (response.status === 409) {
+      // GitHub returns 409 "Git Repository is empty." for the first ref read
+      // in a brand-new repository. That is not an error: the first push will
+      // create the branch.
+      const body = await response.clone().text();
+      if (/repository is empty/i.test(body)) {
+        return { branch, commitSha: null, treeSha: null };
+      }
+    }
     if (!response.ok)
       throw await toGitHubError(response, "ref read", `heads/${branch}`);
 
