@@ -16,8 +16,9 @@ import { renderCalendar, renderPlan, renderWork } from "../src/art/render";
 import { buildChain } from "../src/git/chain";
 import { pushPack, PushError, ZERO_SHA } from "../src/git/push";
 import { gitBaseFor, GitHubRest, GitHubError } from "../src/github";
+import { startEditor } from "./art-editor";
 
-type Command = "graph" | "plan" | "preview" | "apply" | "help";
+type Command = "graph" | "plan" | "preview" | "apply" | "editor" | "help";
 
 interface Flags {
   command: Command;
@@ -42,14 +43,15 @@ function parseArgs(argv: string[]): Flags {
     first === "graph" ||
     first === "plan" ||
     first === "preview" ||
-    first === "apply"
+    first === "apply" ||
+    first === "editor"
   ) {
     flags.command = first;
   } else if (first === undefined || first === "help") {
     flags.command = "help";
   } else {
     throw new ArtError(
-      `Unknown command ${JSON.stringify(first)}. Try: graph, plan, preview, apply.`,
+      `Unknown command ${JSON.stringify(first)}. Try: graph, plan, preview, apply, editor.`,
     );
   }
 
@@ -113,6 +115,7 @@ Commands
   plan       Show the drawing, its dates, and what it would cost
   preview    Show before and after, and exactly what would be pushed
   apply      Push the commits (asks first unless --yes)
+  editor     Open the browser editor with a live profile preview
 
 Options
   --text <string>     Draw text through the built-in font
@@ -155,6 +158,11 @@ async function main(): Promise<number> {
 
   if (flags.command === "help") {
     console.log(HELP);
+    return 0;
+  }
+
+  if (flags.command === "editor") {
+    await startEditor(process.argv.slice(2));
     return 0;
   }
 

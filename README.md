@@ -171,6 +171,7 @@ bun run art graph           # what the graph looks like right now
 bun run art plan            # the drawing on its own
 bun run art preview         # before and after, and what would be pushed
 bun run art apply           # push it (asks first)
+bun run editor              # browser editor with a live profile preview
 ```
 
 ### Read this first
@@ -183,6 +184,26 @@ bun run art apply           # push it (asks first)
 - **Existing activity changes the picture.** The script works around it, and
   `preview` shows you exactly how. See
   [Drawing over existing commits](#drawing-over-existing-commits).
+
+### 0. Or design it in the browser
+
+```bash
+bun run editor
+```
+
+That starts a local editor at <http://127.0.0.1:8787>. It reads `.env`, serves
+only on `127.0.0.1`, and loads your real contribution calendar so the drawing is
+shown over what is already on your profile.
+
+- Type text in the built-in 3×5 pixel font, or edit the glyph JSON live.
+  `FREE PALESTINE` is exactly 53 columns at kerning 1 — one year wide.
+- Switch between **Design**, **Before**, and **After (profile)**.
+- It shows the exact number of commits it would push and marks days that are
+  already darker than the drawing wants.
+- Copy the generated `ART_START_DATE`, `ART_LEVELS`, and `ART_GRID` into `.env`.
+
+The editor never sends `GITHUB_TOKEN` to the browser, but it does need the
+token's profile-read permission (the same one the art commands use).
 
 ### 1. Draw something
 

@@ -1,0 +1,1212 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>gitlarp art editor</title>
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --panel: #ffffff;
+      --panel-2: #f6f8fa;
+      --text: #1f2328;
+      --muted: #656d76;
+      --border: #d0d7de;
+      --accent: #0969da;
+      --danger: #cf222e;
+      --warn: #9a6700;
+      --ok: #1a7f37;
+      --label-width: 34px;
+      --cell: 12px;
+      --gap: 2px;
+      --g0: #ebedf0;
+      --g1: #9be9a8;
+      --g2: #40c463;
+      --g3: #30a14e;
+      --g4: #216e39;
+      color-scheme: light;
+    }
+    body.dark {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --panel-2: #0d1117;
+      --text: #e6edf3;
+      --muted: #8d96a0;
+      --border: #30363d;
+      --accent: #58a6ff;
+      --danger: #ff7b72;
+      --warn: #d29922;
+      --ok: #3fb950;
+      --g0: #161b22;
+      --g1: #0e4429;
+      --g2: #006d32;
+      --g3: #26a641;
+      --g4: #39d353;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .app {
+      display: grid;
+      grid-template-columns: 340px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+    aside {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 18px;
+      overflow-y: auto;
+      max-height: 100vh;
+    }
+    main {
+      padding: 18px 22px 40px;
+      overflow-x: auto;
+    }
+    h1 {
+      font-size: 17px;
+      margin: 0 0 4px;
+      letter-spacing: -0.01em;
+    }
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+      margin: 0 0 16px;
+    }
+    label.field {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin: 0 0 12px;
+    }
+    label.field span { display: block; margin-bottom: 4px; }
+    input[type="text"], input[type="number"], input[type="date"], select, textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font: inherit;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .checks { display: flex; gap: 14px; flex-wrap: wrap; margin: 0 0 12px; }
+    .checks label { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+    input[type="checkbox"] { accent-color: var(--accent); }
+    button {
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 10px;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); color: var(--accent); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primary:hover { filter: brightness(1.08); color: #fff; }
+    .buttons { display: flex; gap: 8px; margin: 0 0 14px; flex-wrap: wrap; }
+    details {
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      margin-top: 12px;
+    }
+    summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--muted); }
+    details textarea {
+      margin-top: 8px;
+      min-height: 150px;
+      resize: vertical;
+      font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .error { color: var(--danger); font-size: 12px; margin-top: 6px; white-space: pre-wrap; }
+    .viewbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 0 0 14px;
+    }
+    .segmented {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--panel);
+    }
+    .segmented button {
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      padding: 7px 12px;
+    }
+    .segmented button + button { border-left: 1px solid var(--border); }
+    .segmented button.active { background: var(--accent); color: #fff; }
+    .segmented button.active:hover { color: #fff; }
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0 0 14px;
+      align-items: center;
+    }
+    .pill {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .pill strong { color: var(--text); font-weight: 600; }
+    .pill.good { border-color: var(--ok); color: var(--ok); }
+    .pill.bad { border-color: var(--danger); color: var(--danger); }
+    .pill.warn { border-color: var(--warn); color: var(--warn); }
+    .notes { margin: 0 0 14px; padding: 0; list-style: none; }
+    .notes li {
+      font-size: 12px;
+      padding: 6px 9px;
+      border-left: 3px solid var(--warn);
+      background: color-mix(in srgb, var(--warn) 8%, transparent);
+      color: var(--text);
+      margin-bottom: 5px;
+      border-radius: 0 4px 4px 0;
+    }
+    .notes li.err { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, transparent); }
+    .graph-scroll { overflow-x: auto; padding-bottom: 10px; }
+    .graph { display: flex; flex-direction: column; gap: 3px; width: max-content; }
+    .graph-row {
+      display: grid;
+      grid-template-columns: var(--label-width) repeat(var(--weeks), var(--cell));
+      gap: var(--gap);
+      align-items: center;
+    }
+    .graph-row.head { margin-bottom: 2px; }
+    .day {
+      font-size: 10px;
+      color: var(--muted);
+      text-align: right;
+      padding-right: 4px;
+      white-space: nowrap;
+    }
+    .month {
+      font-size: 10px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: visible;
+      position: relative;
+      z-index: 1;
+    }
+    .cell {
+      width: var(--cell);
+      height: var(--cell);
+      min-width: var(--cell);
+      border: 0;
+      border-radius: 2px;
+      padding: 0;
+      cursor: pointer;
+      background: var(--g0);
+      transition: outline-color 80ms;
+    }
+    .cell:hover { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .cell.text { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 28%, transparent); }
+    .cell.conflict { box-shadow: inset 0 0 0 1px var(--danger); }
+    body.borders .cell { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 80%, transparent); }
+    body.borders .cell.text { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 28%, transparent); }
+    body.borders .cell.conflict { box-shadow: inset 0 0 0 1px var(--danger); }
+    .legend {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .swatches { display: flex; align-items: center; gap: 3px; }
+    .swatch { width: 14px; height: 14px; border-radius: 2px; display: inline-block; }
+    .tree {
+      white-space: pre;
+      font: 12px/1.1 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--text);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow-x: auto;
+      margin: 10px 0 0;
+    }
+    .tree .l0 { color: var(--muted); }
+    .tree .l1 { color: #40c463; }
+    .tree .l2 { color: #2da44e; }
+    .tree .l3 { color: #1a7f37; }
+    .tree .l4 { color: #116329; }
+    body.dark .tree .l1 { color: #0e4429; }
+    body.dark .tree .l2 { color: #006d32; }
+    body.dark .tree .l3 { color: #26a641; }
+    body.dark .tree .l4 { color: #39d353; }
+    @media (max-width: 900px) {
+      .app { grid-template-columns: 1fr; }
+      aside { max-height: none; border-right: 0; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <h1>gitlarp art editor</h1>
+      <p class="hint">Design the drawing, then copy <code>ART_GRID</code> into <code>.env</code>. Launch with <code>bun run editor</code> for a live profile preview.</p>
+
+      <label class="field"><span>Text</span>
+        <input id="text" type="text" value="FREE PALESTINE" autocomplete="off" spellcheck="false">
+      </label>
+
+      <div class="row">
+        <label class="field"><span>Background level</span>
+          <select id="bgLevel">
+            <option value="0">0 · blank</option>
+            <option value="1" selected>1 · light</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4 · dark</option>
+          </select>
+        </label>
+        <label class="field"><span>Text level</span>
+          <select id="textLevel">
+            <option value="0">0 · blank</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4" selected>4 · dark</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="field"><span>ART_LEVELS (commits per level 0–4)</span>
+        <input id="levels" type="text" value="0,10,40,70,100" spellcheck="false">
+      </label>
+
+      <div class="row">
+        <label class="field"><span>Weeks (year = 53)</span>
+          <input id="weeks" type="number" min="1" max="106" value="53">
+        </label>
+        <label class="field"><span>Kerning (px)</span>
+          <input id="kerning" type="number" min="0" max="4" value="1">
+        </label>
+      </div>
+
+      <label class="field"><span>Start date (snaps forward to Sunday)</span>
+        <input id="start" type="date">
+      </label>
+
+      <div class="buttons">
+        <button id="nextYear" title="Next Sunday, 53 weeks">Next year</button>
+        <button id="rollingYear" title="The 53 weeks currently on your profile">Rolling year</button>
+        <button id="reset">Reset art</button>
+      </div>
+
+      <div class="row">
+        <label class="field"><span>Streak commits/day</span>
+          <input id="streak" type="number" min="0" max="500" value="20">
+        </label>
+        <label class="field"><span>Zoom</span>
+          <input id="zoom" type="range" min="8" max="22" value="12">
+        </label>
+      </div>
+
+      <div class="checks">
+        <label><input id="addStreak" type="checkbox" checked> add streak on top</label>
+        <label><input id="conflicts" type="checkbox" checked> mark conflicts</label>
+        <label><input id="borders" type="checkbox"> borders</label>
+        <label><input id="dark" type="checkbox"> dark mode</label>
+      </div>
+
+      <details>
+        <summary>Font (3×5 JSON) — edit and watch it redraw</summary>
+        <textarea id="font" spellcheck="false"></textarea>
+        <div class="error" id="fontError"></div>
+        <div class="buttons" style="margin-top:8px">
+          <button id="resetFont">Reset font</button>
+        </div>
+      </details>
+
+      <details>
+        <summary>Export</summary>
+        <textarea id="export" readonly spellcheck="false"></textarea>
+        <div class="buttons" style="margin-top:8px">
+          <button id="copy" class="primary">Copy .env snippet</button>
+        </div>
+        <div class="error" id="copyError"></div>
+      </details>
+    </aside>
+
+    <main>
+      <div class="viewbar">
+        <div class="segmented" id="view">
+          <button id="viewDesign" data-view="design">Design</button>
+          <button id="viewBefore" data-view="before">Before</button>
+          <button id="viewAfter" data-view="after" class="active">After (profile)</button>
+        </div>
+        <button id="refresh">Refresh calendar</button>
+        <span class="pill" id="calendarStatus">Static preview</span>
+      </div>
+      <div class="stats" id="stats"></div>
+      <ul class="notes" id="notes"></ul>
+      <div class="graph-scroll">
+        <div class="graph" id="graph"></div>
+      </div>
+      <div class="legend">
+        <span>fewer</span>
+        <span class="swatches" id="legendSwatches"></span>
+        <span>more</span>
+        <span id="legendCounts" style="margin-left:8px"></span>
+      </div>
+      <pre class="tree" id="tree"></pre>
+    </main>
+  </div>
+
+  <script>
+    const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const LEGEND = [".", "-", "+", "*", "#"];
+    const LIGHT = ["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"];
+    const DARK = ["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353"];
+
+    // 3-wide × 5-tall font. Space is 1 wide so "FREE PALESTINE" is exactly
+    // 53 columns at kerning 1: (13 letters × 3 + 1 space) + 13 gaps = 53.
+    const DEFAULT_FONT = {
+      " ": [".", ".", ".", ".", "."],
+      A: [".#.", "#.#", "###", "#.#", "#.#"],
+      B: ["##.", "#.#", "##.", "#.#", "##."],
+      C: [".##", "#..", "#..", "#..", ".##"],
+      D: ["##.", "#.#", "#.#", "#.#", "##."],
+      E: ["###", "#..", "##.", "#..", "###"],
+      F: ["###", "#..", "##.", "#..", "#.."],
+      G: [".##", "#..", "#.#", "#.#", ".##"],
+      H: ["#.#", "#.#", "###", "#.#", "#.#"],
+      I: ["###", ".#.", ".#.", ".#.", "###"],
+      J: ["..#", "..#", "..#", "#.#", ".#."],
+      K: ["#.#", "#.#", "##.", "#.#", "#.#"],
+      L: ["#..", "#..", "#..", "#..", "###"],
+      M: ["#.#", "###", "###", "#.#", "#.#"],
+      N: ["#.#", "##.", "#.#", "#.#", "#.#"],
+      O: [".#.", "#.#", "#.#", "#.#", ".#."],
+      P: ["##.", "#.#", "##.", "#..", "#.."],
+      Q: [".#.", "#.#", "#.#", "##.", ".##"],
+      R: ["##.", "#.#", "##.", "#.#", "#.#"],
+      S: [".##", "#..", ".#.", "..#", "##."],
+      T: ["###", ".#.", ".#.", ".#.", ".#."],
+      U: ["#.#", "#.#", "#.#", "#.#", ".##"],
+      V: ["#.#", "#.#", "#.#", "#.#", ".#."],
+      W: ["#.#", "#.#", "###", "###", "#.#"],
+      X: ["#.#", "#.#", ".#.", "#.#", "#.#"],
+      Y: ["#.#", "#.#", ".#.", ".#.", ".#."],
+      Z: ["###", "..#", ".#.", "#..", "###"],
+      "0": ["###", "#.#", "#.#", "#.#", "###"],
+      "1": [".#.", "##.", ".#.", ".#.", "###"],
+      "2": ["##.", "..#", ".#.", "#..", "###"],
+      "3": ["##.", "..#", ".#.", "..#", "##."],
+      "4": ["#.#", "#.#", "###", "..#", "..#"],
+      "5": ["###", "#..", "##.", "..#", "##."],
+      "6": [".##", "#..", "##.", "#.#", ".##"],
+      "7": ["###", "..#", ".#.", ".#.", ".#."],
+      "8": [".##", "#.#", ".#.", "#.#", "##."],
+      "9": ["##.", "#.#", ".##", "..#", "##."],
+      "!": [".#.", ".#.", ".#.", ".#.", "..."],
+      "?": ["##.", "..#", ".#.", "...", ".#."],
+      ".": ["...", "...", "...", "...", ".#."],
+      ",": ["...", "...", "...", ".#.", "#.."],
+      "-": ["...", "...", "###", "...", "..."],
+      "+": ["...", ".#.", "###", ".#.", "..."],
+      ":": ["...", ".#.", "...", ".#.", "..."],
+      "'": [".#.", "#..", "...", "...", "..."],
+      "/": ["..#", "..#", ".#.", "#..", "#.."],
+      "|": [".#.", ".#.", ".#.", ".#.", ".#."],
+      "(": [".#.", "#..", "#..", "#..", ".#."],
+      ")": [".#.", "..#", "..#", "..#", ".#."],
+      "*": ["...", "#.#", ".#.", "#.#", "..."]
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function cloneFont(font) { return JSON.parse(JSON.stringify(font)); }
+    function iso(date) { return date.toISOString().slice(0, 10); }
+    function parseISODate(value) {
+      const date = new Date(value + "T00:00:00Z");
+      return Number.isNaN(date.getTime()) ? null : date;
+    }
+    function currentSunday() {
+      const now = new Date();
+      const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+      date.setUTCDate(date.getUTCDate() - date.getUTCDay());
+      return date;
+    }
+    function nextSunday() {
+      const date = currentSunday();
+      date.setUTCDate(date.getUTCDate() + 7);
+      return date;
+    }
+    function snapSunday(date) {
+      const copy = new Date(date.getTime());
+      copy.setUTCDate(copy.getUTCDate() + ((7 - copy.getUTCDay()) % 7));
+      return copy;
+    }
+    function addDays(date, days) {
+      return new Date(date.getTime() + days * 86400000);
+    }
+
+    function defaultState() {
+      return {
+        text: "FREE PALESTINE",
+        font: cloneFont(DEFAULT_FONT),
+        kerning: 1,
+        weeks: 53,
+        start: iso(nextSunday()),
+        bgLevel: 1,
+        textLevel: 4,
+        levels: [0, 10, 40, 70, 100],
+        zoom: 12,
+        streak: 20,
+        addStreak: true,
+        highlightConflicts: true,
+        view: "design",
+        calendar: null,
+        calendarStatus: "static",
+        calendarError: "",
+        calendarOwner: null,
+        hasToken: false,
+        grid: [],
+        mask: [],
+        textWidth: 0,
+        textHeight: 5,
+        unsupported: [],
+        levelsError: null,
+        fontError: null
+      };
+    }
+
+    let state = defaultState();
+    let calendarTimer = null;
+    let calendarAbort = null;
+    let calendarRequest = 0;
+
+    function parseLevels(value) {
+      const parts = value.split(/[\s,]+/).map((part) => part.trim()).filter(Boolean).map(Number);
+      if (parts.length !== 5) return null;
+      if (parts.some((n) => !Number.isInteger(n) || n < 0 || n > 100)) return null;
+      if (parts[0] !== 0) return null;
+      for (let i = 1; i < parts.length; i += 1) {
+        if (parts[i] < parts[i - 1]) return null;
+      }
+      return parts;
+    }
+
+    function validateFont(value) {
+      if (!value || typeof value !== "object" || Array.isArray(value)) {
+        throw new Error("Font must be a JSON object mapping characters to rows.");
+      }
+      const sanitized = {};
+      for (const [key, rows] of Object.entries(value)) {
+        if (typeof key !== "string" || key.length === 0) {
+          throw new Error("Every font key must be a non-empty string.");
+        }
+        if (!Array.isArray(rows) || rows.length === 0) {
+          throw new Error(`Glyph ${JSON.stringify(key)} must be an array of strings.`);
+        }
+        if (rows.some((row) => typeof row !== "string")) {
+          throw new Error(`Glyph ${JSON.stringify(key)} has a non-string row.`);
+        }
+        sanitized[key] = rows;
+      }
+      return sanitized;
+    }
+
+    function buildMask() {
+      const characters = [...state.text.toUpperCase()];
+      const glyphs = [];
+      const unsupported = new Set();
+
+      for (const character of characters) {
+        let rows = state.font[character];
+        let known = Boolean(rows);
+        if (!rows) {
+          if (character === " ") {
+            rows = [".", ".", ".", ".", "."];
+            known = true;
+          } else {
+            unsupported.add(character);
+            rows = state.font["?"] ?? [".#.", ".#.", ".#.", ".#.", "..."];
+          }
+        }
+        const width = Math.max(1, ...rows.map((row) => row.length));
+        glyphs.push({ rows, width, known });
+      }
+
+      const textWidth = glyphs.reduce((sum, glyph) => sum + glyph.width, 0)
+        + Math.max(0, glyphs.length - 1) * state.kerning;
+      const textHeight = Math.max(1, ...glyphs.map((glyph) => glyph.rows.length));
+
+      const mask = Array.from({ length: 7 }, () => new Array(state.weeks).fill(false));
+      const top = Math.floor((7 - textHeight) / 2);
+      let x = textWidth <= state.weeks ? Math.floor((state.weeks - textWidth) / 2) : 0;
+
+      glyphs.forEach((glyph, index) => {
+        const glyphTop = top + Math.floor((textHeight - glyph.rows.length) / 2);
+        glyph.rows.forEach((line, row) => {
+          for (let column = 0; column < glyph.width; column += 1) {
+            if (line[column] !== "#") continue;
+            const r = glyphTop + row;
+            const c = x + column;
+            if (r >= 0 && r < 7 && c >= 0 && c < state.weeks) mask[r][c] = true;
+          }
+        });
+        x += glyph.width + (index < glyphs.length - 1 ? state.kerning : 0);
+      });
+
+      return { mask, textWidth, textHeight, unsupported: [...unsupported] };
+    }
+
+    function buildGrid() {
+      const built = buildMask();
+      state.mask = built.mask;
+      state.textWidth = built.textWidth;
+      state.textHeight = built.textHeight;
+      state.unsupported = built.unsupported;
+      state.grid = Array.from({ length: 7 }, (_, row) =>
+        Array.from({ length: state.weeks }, (_, column) =>
+          state.mask[row][column] ? state.textLevel : state.bgLevel
+        )
+      );
+    }
+
+    function countFor(level) {
+      return state.levels[level] ?? 0;
+    }
+
+    function levelForCount(count, peak) {
+      if (count <= 0 || peak <= 0) return 0;
+      return Math.max(1, Math.min(4, Math.ceil((count / peak) * 4)));
+    }
+
+    function effectiveStart() {
+      const parsed = parseISODate(state.start);
+      return parsed ? snapSunday(parsed) : currentSunday();
+    }
+
+    function todayISO() {
+      return iso(new Date());
+    }
+
+    function colours() {
+      return document.body.classList.contains("dark") ? DARK : LIGHT;
+    }
+
+    function monthLabels(start) {
+      const labels = new Array(state.weeks).fill("");
+      let previous = -1;
+      for (let column = 0; column < state.weeks; column += 1) {
+        const month = addDays(start, column * 7).getUTCMonth();
+        if (month !== previous) {
+          labels[column] = MONTH_NAMES[month];
+          previous = month;
+        }
+      }
+      return labels;
+    }
+
+    function dateAt(start, column, row) {
+      return addDays(start, column * 7 + row);
+    }
+
+    function computeView(view) {
+      const start = effectiveStart();
+      const today = todayISO();
+      const hasCalendar = Boolean(state.calendar);
+      const targetPeak = Math.max(0, ...state.grid.flat().map((level) => countFor(level)));
+      const counts = Array.from({ length: 7 }, () => new Array(state.weeks).fill(0));
+      const conflictSet = new Set();
+      const conflicts = [];
+      let peak = 0;
+      let blankConflicts = 0;
+      let commitsToPush = 0;
+
+      for (let row = 0; row < 7; row += 1) {
+        for (let column = 0; column < state.weeks; column += 1) {
+          const level = state.grid[row][column];
+          const target = countFor(level);
+          const date = dateAt(start, column, row);
+          const key = iso(date);
+          const existing = hasCalendar ? (state.calendar[key] ?? 0) : 0;
+          const future = state.addStreak && key > today ? state.streak : 0;
+          let value;
+
+          if (view === "design" || !hasCalendar) {
+            value = target + (state.addStreak ? state.streak : 0);
+          } else if (view === "before") {
+            value = existing + future;
+          } else {
+            value = Math.max(existing, target) + future;
+          }
+
+          counts[row][column] = value;
+          peak = Math.max(peak, value);
+
+          if (hasCalendar) {
+            commitsToPush += Math.max(0, target - existing);
+            if (existing > target) {
+              conflicts.push({ date: key, row, column, existing, target });
+              conflictSet.add(`${row}:${column}`);
+            }
+            if (target === 0 && existing > 0) blankConflicts += 1;
+          } else {
+            commitsToPush += target;
+          }
+        }
+      }
+
+      return {
+        view: view === "design" || !hasCalendar ? "design" : view,
+        counts,
+        peak,
+        targetPeak,
+        conflicts,
+        conflictSet,
+        blankConflicts,
+        commitsToPush,
+        hasCalendar
+      };
+    }
+
+    function syncCalendarStatus() {
+      const status = $("calendarStatus");
+      const tone = state.calendarStatus === "ok"
+        ? "good"
+        : state.calendarStatus === "error"
+          ? "bad"
+          : state.calendarStatus === "loading"
+            ? "warn"
+            : "";
+      status.className = "pill " + tone;
+      if (state.calendarStatus === "ok") {
+        status.textContent = `Live · @${state.calendarOwner ?? "profile"}`;
+        status.title = "Previewing your real GitHub contribution calendar";
+      } else if (state.calendarStatus === "loading") {
+        status.textContent = "Loading calendar…";
+        status.title = "";
+      } else if (state.calendarStatus === "error") {
+        status.textContent = "Calendar error";
+        status.title = state.calendarError;
+      } else {
+        status.textContent = state.hasToken ? "Static preview" : "No token · static preview";
+        status.title = state.hasToken ? "" : "Set GITHUB_TOKEN in .env and launch with bun run editor";
+      }
+      $("refresh").disabled = !state.hasToken || state.calendarStatus === "loading";
+    }
+
+    function syncViewButtons() {
+      const entries = [["viewDesign", "design"], ["viewBefore", "before"], ["viewAfter", "after"]];
+      const activeView = state.calendar ? state.view : "design";
+      for (const [id, view] of entries) {
+        const button = $(id);
+        button.classList.toggle("active", activeView === view);
+        button.disabled = view !== "design" && !state.calendar;
+      }
+    }
+
+    function setView(view) {
+      if (view !== "design" && !state.calendar) return;
+      state.view = view;
+      syncViewButtons();
+      render();
+    }
+
+    async function loadCalendar() {
+      if (!state.hasToken) {
+        state.calendarStatus = "static";
+        syncCalendarStatus();
+        render();
+        return;
+      }
+      if (calendarAbort) calendarAbort.abort();
+      calendarAbort = new AbortController();
+      const request = ++calendarRequest;
+      const start = effectiveStart();
+      const end = addDays(start, state.weeks * 7 - 1);
+      const from = iso(addDays(start, -1));
+      const to = iso(addDays(end, 1));
+
+      state.calendarStatus = "loading";
+      state.calendarError = "";
+      syncCalendarStatus();
+      render();
+
+      try {
+        const response = await fetch(`/api/calendar?from=${from}&to=${to}`, {
+          signal: calendarAbort.signal
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || `HTTP ${response.status}`);
+        if (request !== calendarRequest) return;
+        state.calendar = payload.days || {};
+        state.calendarOwner = payload.owner ?? state.calendarOwner;
+        state.calendarStatus = "ok";
+        if (state.view === "design") state.view = "after";
+      } catch (error) {
+        if (error && error.name === "AbortError") return;
+        if (request !== calendarRequest) return;
+        state.calendar = null;
+        state.calendarStatus = "error";
+        state.calendarError = error instanceof Error ? error.message : String(error);
+      }
+
+      syncViewButtons();
+      syncCalendarStatus();
+      render();
+    }
+
+    function scheduleCalendar() {
+      if (calendarTimer) clearTimeout(calendarTimer);
+      if (!state.hasToken) {
+        state.calendarStatus = "static";
+        syncCalendarStatus();
+        return;
+      }
+      calendarTimer = setTimeout(() => {
+        calendarTimer = null;
+        loadCalendar();
+      }, 350);
+    }
+
+    async function loadConfig() {
+      try {
+        const response = await fetch("/api/config");
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const config = await response.json();
+        state.hasToken = Boolean(config.hasToken);
+        state.calendarOwner = config.owner ?? null;
+        if (Number.isFinite(config.streak)) state.streak = config.streak;
+        if (config.start) state.start = config.start;
+        if (config.text) state.text = config.text;
+        if (config.levels) {
+          const parsed = parseLevels(config.levels);
+          if (parsed) state.levels = parsed;
+        }
+        syncControls();
+        rebuildAndRender();
+        if (state.hasToken) {
+          await loadCalendar();
+        } else {
+          state.calendarStatus = "static";
+          syncCalendarStatus();
+        }
+      } catch {
+        state.hasToken = false;
+        state.calendarStatus = "static";
+        syncCalendarStatus();
+      }
+    }
+
+    function render() {
+      const start = effectiveStart();
+      const view = state.calendar ? state.view : "design";
+      const computed = computeView(view);
+      const palette = colours();
+      const peak = computed.peak;
+
+      let textCells = 0;
+      const totalCells = state.grid.length * state.weeks;
+      const bgShades = [];
+      const textShades = [];
+      for (let row = 0; row < state.grid.length; row += 1) {
+        for (let column = 0; column < state.weeks; column += 1) {
+          const isText = state.mask[row] && state.mask[row][column];
+          if (isText) textCells += 1;
+          const shade = levelForCount(computed.counts[row][column], peak);
+          (isText ? textShades : bgShades).push(shade);
+        }
+      }
+
+      const median = (values) => {
+        if (values.length === 0) return 0;
+        const sorted = [...values].sort((a, b) => a - b);
+        return sorted[Math.floor(sorted.length / 2)];
+      };
+      const bgShade = median(bgShades);
+      const textShade = median(textShades);
+
+      const graph = $("graph");
+      graph.style.setProperty("--weeks", String(state.weeks));
+      graph.style.setProperty("--cell", state.zoom + "px");
+      graph.style.setProperty("--gap", Math.max(2, Math.round(state.zoom * 0.2)) + "px");
+      graph.style.setProperty("--label-width", "34px");
+      graph.replaceChildren();
+
+      const head = document.createElement("div");
+      head.className = "graph-row head";
+      const headLabel = document.createElement("div");
+      headLabel.className = "day";
+      head.appendChild(headLabel);
+      const labels = monthLabels(start);
+      for (let column = 0; column < state.weeks; column += 1) {
+        const month = document.createElement("div");
+        month.className = "month";
+        month.textContent = labels[column];
+        head.appendChild(month);
+      }
+      graph.appendChild(head);
+
+      for (let row = 0; row < 7; row += 1) {
+        const line = document.createElement("div");
+        line.className = "graph-row";
+        const label = document.createElement("div");
+        label.className = "day";
+        label.textContent = DAY_NAMES[row];
+        line.appendChild(label);
+
+        for (let column = 0; column < state.weeks; column += 1) {
+          const level = state.grid[row][column];
+          const date = dateAt(start, column, row);
+          const key = iso(date);
+          const existing = state.calendar ? (state.calendar[key] ?? 0) : 0;
+          const target = countFor(level);
+          const count = computed.counts[row][column];
+          const shade = levelForCount(count, peak);
+          const isText = state.mask[row] && state.mask[row][column];
+          const isConflict = computed.conflictSet.has(`${row}:${column}`);
+          const cell = document.createElement("button");
+          cell.type = "button";
+          cell.className = "cell"
+            + (isText ? " text" : "")
+            + (isConflict && state.highlightConflicts ? " conflict" : "");
+          cell.style.background = palette[shade];
+          cell.title = `${key} · existing ${existing} · target ${target} · ${view} ${count} commit${count === 1 ? "" : "s"}${isText ? " · text" : ""}${isConflict ? " · conflict" : ""}`;
+          cell.setAttribute("aria-label", cell.title);
+          cell.addEventListener("click", () => {
+            state.grid[row][column] = (state.grid[row][column] + 1) % 5;
+            render();
+          });
+          line.appendChild(cell);
+        }
+        graph.appendChild(line);
+      }
+
+      const swatches = $("legendSwatches");
+      swatches.replaceChildren();
+      for (let shade = 0; shade < 5; shade += 1) {
+        const swatch = document.createElement("span");
+        swatch.className = "swatch";
+        swatch.style.background = palette[shade];
+        swatch.title = `shade ${shade}`;
+        swatches.appendChild(swatch);
+      }
+      $("legendCounts").textContent = state.levels
+        .map((count, level) => `L${level}=${count}`)
+        .join("  ");
+
+      const stats = $("stats");
+      stats.replaceChildren();
+      const addPill = (html, cls = "") => {
+        const pill = document.createElement("span");
+        pill.className = "pill " + cls;
+        pill.innerHTML = html;
+        stats.appendChild(pill);
+      };
+      const fits = state.textWidth <= state.weeks;
+      addPill(`<strong>${state.textWidth}</strong> / ${state.weeks} weeks`, fits ? "good" : "bad");
+      addPill(`<strong>${textCells}</strong> text cells`);
+      addPill(`<strong>${totalCells}</strong> total cells`);
+      addPill(
+        `<strong>${computed.commitsToPush.toLocaleString()}</strong> ${computed.hasCalendar ? "commits to push" : "commits if empty"}`,
+        computed.hasCalendar && computed.commitsToPush === 0 ? "good" : ""
+      );
+      if (computed.hasCalendar) {
+        addPill(`<strong>${computed.conflicts.length}</strong> conflicts`, computed.conflicts.length ? "bad" : "good");
+      }
+      addPill(`${view === "design" ? "Design" : view === "before" ? "Before" : "After"} · peak <strong>${peak.toLocaleString()}</strong>`);
+      if (view !== "before") {
+        addPill(`bg shade <strong>${bgShade}</strong> / text shade <strong>${textShade}</strong>`, bgShade === textShade ? "bad" : "good");
+      }
+
+      const notes = $("notes");
+      notes.replaceChildren();
+      const note = (message, isError = false) => {
+        const item = document.createElement("li");
+        if (isError) item.className = "err";
+        item.textContent = message;
+        notes.appendChild(item);
+      };
+
+      if (!fits) {
+        note(`The text is ${state.textWidth} weeks wide but the canvas is ${state.weeks}. It will be clipped. Increase weeks or use a tighter font.`, true);
+      }
+      if (state.textWidth > 53) {
+        note(`A profile shows about 53 weeks at a time; ${state.textWidth} weeks needs the year selector.`);
+      }
+      if (state.bgLevel === state.textLevel) {
+        note("Background and text use the same level, so the text is invisible. Pick different levels.", true);
+      } else if (view !== "before" && bgShade === textShade) {
+        note(`Background and text both render as shade ${bgShade}. Increase the gap between ART_LEVELS or pick different levels.`, true);
+      }
+      if (state.addStreak && countFor(state.bgLevel) <= state.streak) {
+        note(`The streak adds ${state.streak}/day. A background of ${countFor(state.bgLevel)} will become ${countFor(state.bgLevel) + state.streak} after the cron runs; the text becomes ${countFor(state.textLevel) + state.streak}.`);
+      }
+      if (state.addStreak && state.bgLevel === 0) {
+        note(`Background level 0 will get ${state.streak}/day from the streak, so the background will not stay blank.`);
+      }
+      if (state.addStreak && state.textLevel === 0) {
+        note(`Text level 0 will get ${state.streak}/day from the streak, so cut-out text will fill in. Use a darker text level than the background instead.`, true);
+      }
+      if (state.calendarStatus === "error") {
+        note(`Could not read the live calendar: ${state.calendarError}`, true);
+      } else if (state.calendarStatus === "loading") {
+        note("Reading your live GitHub contribution calendar…");
+      } else if (!state.hasToken) {
+        note("Static preview. Set GITHUB_TOKEN in .env and launch with `bun run editor` to preview against your real profile.");
+      }
+      if (computed.hasCalendar) {
+        if (computed.conflicts.length > 0) {
+          note(`${computed.conflicts.length} cell(s) already have more activity than the drawing wants. Commits can only be added, so those cells will stay darker. Move the window to a quieter year, or use --auto-levels on the CLI.`, true);
+        }
+        if (computed.blankConflicts > 0) {
+          note(`${computed.blankConflicts} cell(s) the drawing wants blank already have activity. Blank cells cannot be cleared.`);
+        }
+        const textTarget = countFor(state.textLevel);
+        const textShadeOnProfile = levelForCount(textTarget, peak);
+        if (view === "after" && textTarget > 0 && textShadeOnProfile < state.textLevel) {
+          note(`Your busiest projected day is ${peak}, above the text target ${textTarget}. The text will read at shade ${textShadeOnProfile}, not ${state.textLevel}.`, true);
+        }
+      }
+      if (state.unsupported.length > 0) {
+        note(`Unsupported characters: ${state.unsupported.map((ch) => JSON.stringify(ch)).join(", ")}. Add them to the font JSON or remove them.`, true);
+      }
+      if (state.levelsError) {
+        note(state.levelsError, true);
+      }
+      if (computed.commitsToPush > 50000) {
+        note(`This is ${computed.commitsToPush.toLocaleString()} commits in one push. It will work, but consider lowering the background level or the ramp.`);
+      }
+      const parsedStart = parseISODate(state.start);
+      if (parsedStart && iso(parsedStart) !== iso(start)) {
+        note(`Start date ${iso(parsedStart)} is not a Sunday; the plan will snap to ${iso(start)}.`);
+      }
+      note(computed.hasCalendar
+        ? `Live preview uses your GitHub contribution calendar. Future days are projected with +${state.streak}/day from the cron.`
+        : "The preview simulates GitHub's relative shading. Existing real commits in the window are not known here; launch with `bun run editor` for a live preview.");
+
+      const tree = $("tree");
+      tree.replaceChildren();
+      for (let row = 0; row < 7; row += 1) {
+        const line = document.createElement("div");
+        const label = document.createElement("span");
+        label.className = "l0";
+        label.textContent = DAY_NAMES[row].padEnd(4);
+        line.appendChild(label);
+        for (let column = 0; column < state.weeks; column += 1) {
+          const span = document.createElement("span");
+          const level = state.grid[row][column];
+          span.className = "l" + level;
+          span.textContent = ["·", "░", "▒", "▓", "█"][level];
+          line.appendChild(span);
+        }
+        tree.appendChild(line);
+      }
+
+      const rows = state.grid.map((row) => row.map((level) => LEGEND[level]).join(""));
+      const exportLines = [
+        "# gitlarp art — generated by the art editor",
+        "# Paste the ART_* lines into .env (do not also set ART_TEXT).",
+        `ART_START_DATE=${iso(start)}`,
+        `ART_LEVELS=${state.levels.join(",")}`,
+        `ART_GRID=${rows.join("|")}`
+      ];
+      if (computed.hasCalendar) {
+        exportLines.splice(2, 0, `# commits to push: ${computed.commitsToPush}`, `# conflicts: ${computed.conflicts.length}`);
+      }
+      exportLines.push("");
+      $("export").value = exportLines.join("\n");
+
+      const fontBox = $("font");
+      if (document.activeElement !== fontBox) {
+        fontBox.value = JSON.stringify(state.font, null, 2);
+      }
+      $("fontError").textContent = state.fontError ?? "";
+      syncCalendarStatus();
+    }
+
+    function rebuildAndRender() {
+      buildGrid();
+      render();
+    }
+
+    function syncControls() {
+      $("text").value = state.text;
+      $("bgLevel").value = String(state.bgLevel);
+      $("textLevel").value = String(state.textLevel);
+      $("levels").value = state.levels.join(",");
+      $("weeks").value = String(state.weeks);
+      $("kerning").value = String(state.kerning);
+      $("start").value = state.start;
+      $("streak").value = String(state.streak);
+      $("addStreak").checked = state.addStreak;
+      $("conflicts").checked = state.highlightConflicts;
+      $("zoom").value = String(state.zoom);
+      $("font").value = JSON.stringify(state.font, null, 2);
+      syncViewButtons();
+    }
+
+    $("text").addEventListener("input", (event) => {
+      state.text = event.target.value;
+      rebuildAndRender();
+    });
+
+    $("bgLevel").addEventListener("change", (event) => {
+      state.bgLevel = Number(event.target.value);
+      rebuildAndRender();
+    });
+
+    $("textLevel").addEventListener("change", (event) => {
+      state.textLevel = Number(event.target.value);
+      rebuildAndRender();
+    });
+
+    $("levels").addEventListener("input", (event) => {
+      const parsed = parseLevels(event.target.value);
+      if (parsed) {
+        state.levels = parsed;
+        state.levelsError = null;
+      } else {
+        state.levelsError = 'ART_LEVELS must be five non-decreasing integers starting at 0, max 100 (for example "0,10,40,70,100").';
+      }
+      render();
+    });
+
+    $("weeks").addEventListener("input", (event) => {
+      state.weeks = Math.max(1, Math.min(106, Math.round(Number(event.target.value) || 53)));
+      rebuildAndRender();
+      scheduleCalendar();
+    });
+
+    $("kerning").addEventListener("input", (event) => {
+      state.kerning = Math.max(0, Math.min(4, Math.round(Number(event.target.value) || 0)));
+      rebuildAndRender();
+    });
+
+    $("start").addEventListener("change", (event) => {
+      state.start = event.target.value;
+      render();
+      scheduleCalendar();
+    });
+
+    $("streak").addEventListener("input", (event) => {
+      state.streak = Math.max(0, Math.min(500, Math.round(Number(event.target.value) || 0)));
+      render();
+    });
+
+    $("addStreak").addEventListener("change", (event) => {
+      state.addStreak = event.target.checked;
+      render();
+    });
+
+    $("conflicts").addEventListener("change", (event) => {
+      state.highlightConflicts = event.target.checked;
+      render();
+    });
+
+    $("zoom").addEventListener("input", (event) => {
+      state.zoom = Number(event.target.value);
+      render();
+    });
+
+    $("borders").addEventListener("change", (event) => {
+      document.body.classList.toggle("borders", event.target.checked);
+    });
+
+    $("dark").addEventListener("change", (event) => {
+      document.body.classList.toggle("dark", event.target.checked);
+      render();
+    });
+
+    $("viewDesign").addEventListener("click", () => setView("design"));
+    $("viewBefore").addEventListener("click", () => setView("before"));
+    $("viewAfter").addEventListener("click", () => setView("after"));
+    $("refresh").addEventListener("click", () => loadCalendar());
+
+    $("font").addEventListener("input", (event) => {
+      try {
+        const parsed = JSON.parse(event.target.value);
+        state.font = validateFont(parsed);
+        state.fontError = null;
+        rebuildAndRender();
+      } catch (error) {
+        state.fontError = error instanceof Error ? error.message : String(error);
+        $("fontError").textContent = state.fontError;
+      }
+    });
+
+    $("resetFont").addEventListener("click", () => {
+      state.font = cloneFont(DEFAULT_FONT);
+      state.fontError = null;
+      syncControls();
+      rebuildAndRender();
+    });
+
+    $("nextYear").addEventListener("click", () => {
+      state.start = iso(nextSunday());
+      $("start").value = state.start;
+      render();
+      scheduleCalendar();
+    });
+
+    $("rollingYear").addEventListener("click", () => {
+      const start = currentSunday();
+      start.setUTCDate(start.getUTCDate() - 52 * 7);
+      state.start = iso(start);
+      $("start").value = state.start;
+      render();
+      scheduleCalendar();
+    });
+
+    $("reset").addEventListener("click", () => {
+      const keep = {
+        calendar: state.calendar,
+        calendarStatus: state.calendarStatus,
+        calendarOwner: state.calendarOwner,
+        hasToken: state.hasToken,
+        view: state.view
+      };
+      state = { ...defaultState(), ...keep };
+      document.body.classList.remove("dark", "borders");
+      $("dark").checked = false;
+      $("borders").checked = false;
+      $("conflicts").checked = true;
+      syncControls();
+      rebuildAndRender();
+    });
+
+    $("copy").addEventListener("click", async () => {
+      const text = $("export").value;
+      $("copyError").textContent = "";
+      try {
+        await navigator.clipboard.writeText(text);
+        $("copy").textContent = "Copied!";
+        setTimeout(() => { $("copy").textContent = "Copy .env snippet"; }, 1200);
+      } catch (error) {
+        $("copyError").textContent = "Clipboard blocked. Select the textarea and copy manually.";
+      }
+    });
+
+    // Boot
+    syncControls();
+    rebuildAndRender();
+    loadConfig();
+  </script>
+</body>
+</html>

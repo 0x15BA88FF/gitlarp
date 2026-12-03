@@ -7,6 +7,7 @@
     "tail": "wrangler tail",
     "deploy": "bun scripts/deploy.ts",
     "art": "bun scripts/art.ts",
+    "editor": "bun scripts/art.ts editor",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "check": "bun run typecheck && bun test"
