@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gitlarp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-02",
+  "observability": {
+    "enabled": true
+  },
+  "triggers": {
+    "crons": ["17 9 * * *"] // Keep in sync with CRON_SCHEDULE in src/config.ts
+  }
+}
