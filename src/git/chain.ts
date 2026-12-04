@@ -24,6 +24,7 @@ export interface ChainOptions {
 export interface Chain {
   pack: Uint8Array;
   tipSha: string;
+  treeSha: string;
   commitShas: string[];
   objectCount: number;
 }
@@ -76,6 +77,7 @@ export async function buildChain(options: ChainOptions): Promise<Chain> {
   return {
     pack: await buildPack(objects),
     tipSha: commitShas[commitShas.length - 1] as string,
+    treeSha,
     commitShas,
     objectCount: objects.length,
   };

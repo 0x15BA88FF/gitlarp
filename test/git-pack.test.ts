@@ -186,6 +186,7 @@ describe("buildChain", () => {
     expect(chain.commitShas).toHaveLength(3);
     expect(new Set(chain.commitShas).size).toBe(3);
     expect(chain.tipSha).toBe(chain.commitShas[2] as string);
+    expect(chain.treeSha).toBe(EMPTY_TREE_SHA);
     expect(chain.objectCount).toBe(3);
   });
 
@@ -200,6 +201,8 @@ describe("buildChain", () => {
 
     expect(chain.objectCount).toBe(3);
     expect(chain.commitShas).toHaveLength(1);
+    expect(chain.treeSha).toHaveLength(40);
+    expect(chain.treeSha).not.toBe(EMPTY_TREE_SHA);
   });
 
   test("is deterministic for the same input", async () => {

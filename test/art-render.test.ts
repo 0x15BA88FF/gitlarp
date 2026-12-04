@@ -186,8 +186,8 @@ describe("renderWork", () => {
     expect(output).toContain("intended");
   });
 
-  test("states what would be pushed and in how many requests", () => {
-    expect(output).toContain("commits in 1 packfile");
+  test("states what would be pushed", () => {
+    expect(output).toContain("commits in batches");
   });
 
   test("surfaces stray activity in the negative space", () => {

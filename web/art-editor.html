@@ -991,7 +991,7 @@
         note(state.levelsError, true);
       }
       if (computed.commitsToPush > 50000) {
-        note(`This is ${computed.commitsToPush.toLocaleString()} commits in one push. It will work, but consider lowering the background level or the ramp.`);
+        note(`This is ${computed.commitsToPush.toLocaleString()} commits. They will be pushed in batches of 500; it will work, but consider lowering the background level or the ramp.`);
       }
       const parsedStart = parseISODate(state.start);
       if (parsedStart && iso(parsedStart) !== iso(start)) {

@@ -13,12 +13,24 @@ import {
 import { ArtError } from "../src/art/grid";
 import { buildPlan, DAY_MS } from "../src/art/plan";
 import { renderCalendar, renderPlan, renderWork } from "../src/art/render";
-import { buildChain } from "../src/git/chain";
-import { pushPack, PushError, ZERO_SHA } from "../src/git/push";
+import {
+  commitsFromWork,
+  DEFAULT_BATCH_SIZE,
+  MAX_BATCH_SIZE,
+  pushArtCommits,
+} from "../src/art/apply";
+import { PushError } from "../src/git/push";
 import { gitBaseFor, GitHubRest, GitHubError } from "../src/github";
 import { startEditor } from "./art-editor";
 
-type Command = "graph" | "plan" | "preview" | "apply" | "editor" | "help";
+type Command =
+  | "graph"
+  | "plan"
+  | "preview"
+  | "apply"
+  | "refresh"
+  | "editor"
+  | "help";
 
 interface Flags {
   command: Command;
@@ -26,6 +38,7 @@ interface Flags {
   to?: string;
   yes: boolean;
   autoLevels: boolean;
+  batch?: number;
   overrides: ArtOverrides;
 }
 
@@ -44,6 +57,7 @@ function parseArgs(argv: string[]): Flags {
     first === "plan" ||
     first === "preview" ||
     first === "apply" ||
+    first === "refresh" ||
     first === "editor"
   ) {
     flags.command = first;
@@ -51,7 +65,7 @@ function parseArgs(argv: string[]): Flags {
     flags.command = "help";
   } else {
     throw new ArtError(
-      `Unknown command ${JSON.stringify(first)}. Try: graph, plan, preview, apply, editor.`,
+      `Unknown command ${JSON.stringify(first)}. Try: graph, plan, preview, apply, refresh, editor.`,
     );
   }
 
@@ -92,6 +106,20 @@ function parseArgs(argv: string[]): Flags {
       case "--levels":
         flags.overrides.levels = next();
         break;
+      case "--batch": {
+        const value = Number(next());
+        if (
+          !Number.isInteger(value) ||
+          value < 1 ||
+          value > MAX_BATCH_SIZE
+        ) {
+          throw new ArtError(
+            `--batch must be an integer between 1 and ${MAX_BATCH_SIZE}.`,
+          );
+        }
+        flags.batch = value;
+        break;
+      }
       case "--repo":
         flags.overrides.repo = next();
         break;
@@ -114,7 +142,8 @@ Commands
   graph      Show the contribution graph as it is now
   plan       Show the drawing, its dates, and what it would cost
   preview    Show before and after, and exactly what would be pushed
-  apply      Push the commits (asks first unless --yes)
+  apply      Push the missing commits in batches (asks first unless --yes)
+  refresh    Re-read the graph and push only what is missing, in batches
   editor     Open the browser editor with a live profile preview
 
 Options
@@ -122,14 +151,19 @@ Options
   --grid <drawing>    Draw a grid; rows separated by "|"
   --start <date>      Calendar date of the top-left cell (YYYY-MM-DD)
   --levels <ramp>     Commits per shade, e.g. "0,2,7,12,18"
+  --batch <n>         Commits per push (default 500, max 1000)
   --repo <name>       Canvas repo under GITHUB_OWNER
   --branch <name>     Branch to push to
   --from, --to        Date range for "graph" (defaults to the drawing's window)
   --auto-levels       Raise the ramp so the drawing clears existing activity
-  --yes, -y           Skip the confirmation prompt on apply
+  --yes, -y           Skip the confirmation prompt on apply/refresh
 
 Settings come from .env; flags override them. Commits can only be added, never
 removed, so read "preview" before "apply".
+
+Very large pushes are split into separate pushes because GitHub can silently
+index only the newest commits of a huge push. "refresh" is the safe re-run: it
+adds only the days the live graph is still missing.
 `;
 
 function parseDate(value: string, label: string): Date {
@@ -237,22 +271,30 @@ async function main(): Promise<number> {
   if (flags.command === "preview") {
     console.log(
       work.totalCommits > 0
-        ? `Run "bun run art apply" to push ${work.totalCommits} commits.\n`
+        ? `Run "bun run art apply" to push ${work.totalCommits} commits in batches.\n`
         : "Nothing to push.\n",
     );
     return 0;
   }
 
+  const repairing = flags.command === "refresh";
+
   if (work.totalCommits === 0) {
-    console.log("Nothing to push; the drawing already matches the graph.");
+    console.log(
+      repairing
+        ? "The graph already matches the drawing; nothing to refresh."
+        : "Nothing to push; the drawing already matches the graph.",
+    );
     return 0;
   }
 
-  const target = `${settings.owner}/${settings.repo}`;
+  const batchSize = flags.batch ?? DEFAULT_BATCH_SIZE;
+  const targetLabel = `${settings.owner}/${settings.repo}`;
   if (!flags.yes) {
-    const ok = await confirm(
-      `Push ${work.totalCommits} commits to ${target}? This cannot be undone without a force-push.`,
-    );
+    const question = repairing
+      ? `Push the ${work.totalCommits} missing commits in ${Math.ceil(work.totalCommits / batchSize)} batches to ${targetLabel}? This only adds the shortfall; it does not re-push indexed commits.`
+      : `Push ${work.totalCommits} commits in ${Math.ceil(work.totalCommits / batchSize)} batches to ${targetLabel}? This cannot be undone without a force-push.`;
+    const ok = await confirm(question);
     if (!ok) {
       console.log("Nothing pushed.");
       return 1;
@@ -270,18 +312,13 @@ async function main(): Promise<number> {
   const branch = settings.branch ?? (await rest.defaultBranch());
   const head = await rest.head(branch);
   const identity = await rest.identity();
+  const commits = commitsFromWork(work);
 
-  const commits = work.cells
-    .filter((entry) => entry.add > 0)
-    .flatMap((entry) =>
-      Array.from({ length: entry.add }, (_unused, index) => ({
-        at: new Date(entry.cell.date.getTime() + index * 1000),
-        message: `larp-art: ${isoDay(entry.cell.date)} c${entry.cell.col}r${entry.cell.row} ${index + 1}/${entry.add}`,
-      })),
-    );
+  console.log(
+    `Pushing ${commits.length} commits in ${Math.ceil(commits.length / batchSize)} batches of up to ${batchSize} to ${targetLabel} (${branch})...`,
+  );
 
-  console.log(`Building a packfile with ${commits.length} commits...`);
-  const chain = await buildChain({
+  const result = await pushArtCommits({
     commits,
     identity: { ...identity, date: new Date() },
     parentSha: head.commitSha,
@@ -290,30 +327,27 @@ async function main(): Promise<number> {
       path: "README.md",
       content: canvasNote(settings.source, effective),
     },
-  });
-
-  console.log(
-    `Pushing ${(chain.pack.length / 1024).toFixed(1)} KiB to ${target} (${branch})...`,
-  );
-  await pushPack(
-    {
+    target: {
       gitBase: settings.gitBase ?? gitBaseFor(settings.apiBase),
       owner: settings.owner,
       repo: settings.repo,
       token: settings.token,
     },
-    {
-      ref: `refs/heads/${branch}`,
-      oldSha: head.commitSha ?? ZERO_SHA,
-      newSha: chain.tipSha,
+    ref: `refs/heads/${branch}`,
+    batchSize,
+    onBatch: (batch) => {
+      console.log(
+        `  batch ${batch.index}/${batch.total}: ${batch.commits} commits, ${(batch.packBytes / 1024).toFixed(0)} KiB, ${batch.status.join(" | ")}`,
+      );
     },
-    chain.pack,
-  );
+  });
 
   console.log(
-    `Done. ${commits.length} commits pushed in one request; ${branch} is now ${chain.tipSha}.`,
+    `Done. ${result.commitCount} commits pushed in ${result.batchCount} batches; ${branch} is now ${result.tipSha}.`,
   );
-  console.log("GitHub can take a few minutes to redraw the graph.");
+  console.log(
+    "GitHub indexes each batch as its own push. Give the graph a few minutes to catch up, then run \"bun run art preview\".",
+  );
   return 0;
 }
 

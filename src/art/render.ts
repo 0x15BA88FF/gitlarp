@@ -220,7 +220,7 @@ export function renderWork(
       `${isoDay(plan.startAt)} (Sun) to ${isoDay(plan.endAt)} (Sat)`,
     ),
   );
-  lines.push(labelled("to push", `${work.totalCommits} commits in 1 packfile`));
+  lines.push(labelled("to push", `${work.totalCommits} commits in batches`));
   lines.push(
     labelled(
       "existing",
