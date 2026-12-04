@@ -3,13 +3,13 @@
 **Green squares as a service.**
 
 ```text
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛
+🟩🟩⬛⬛🟩🟩⬛⬛⬛🟩⬛⬛⬛🟩⬛🟩⬛⬛⬛⬛🟩🟩⬛⬛🟩🟩🟩⬛⬛🟩🟩🟩⬛⬛
+🟩⬛🟩🟩🟩🟩🟩⬛🟩🟩🟩⬛🟩🟩⬛🟩⬛⬛⬛🟩⬛⬛🟩⬛🟩⬛⬛🟩⬛🟩⬛⬛🟩⬛
+🟩⬛🟩⬛⬛🟩🟩⬛🟩🟩🟩⬛🟩🟩⬛🟩⬛⬛⬛🟩🟩🟩🟩⬛🟩🟩🟩⬛⬛🟩🟩🟩⬛⬛
+🟩⬛🟩🟩⬛🟩🟩⬛🟩🟩🟩⬛🟩🟩⬛🟩⬛⬛⬛🟩⬛⬛🟩⬛🟩⬛🟩⬛⬛🟩⬛⬛⬛⬛
+🟩🟩⬛⬛🟩🟩⬛⬛⬛🟩🟩⬛🟩🟩⬛🟩🟩🟩⬛🟩⬛⬛🟩⬛🟩⬛⬛🟩⬛🟩⬛⬛⬛⬛
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛
 ```
 
 gitlarp is a joke about the fact that a contribution graph is treated like a
@@ -42,8 +42,9 @@ can point at different repositories and are configured independently.
 
 A commit is an empty commit: it reuses its parent's tree, so it changes no
 files. The REST API would need one request per commit, which is what used to cap
-a run at 40. Instead, every commit in a run is encoded into a single **git
-packfile** and delivered in one `git-receive-pack` push:
+a run at 40. Instead, every commit in a run is encoded into a **git packfile**
+and delivered in one `git-receive-pack` push (very large art runs split this into
+several batched pushes, as described below):
 
 ```text
 GET  /repos/{o}/{r}                    default branch        (skipped if set)
@@ -60,9 +61,11 @@ one commit costs:
 2000 commits: build 33ms, pack 180ms, pack size 314.5 KiB, 1 request
 ```
 
-That is why `COMMITS_PER_DAY` goes up to 500 and why a multi-year mural is one
-push rather than a week of batches. No files are written: the streak job used to
-append rows to a Markdown log, and it no longer does, because only the square
+That is why `COMMITS_PER_DAY` goes up to 500 and why a daily streak run is one
+push. The **art** commands deliberately split a large mural into separate
+pushes: GitHub's contribution indexer can silently drop all but the newest
+commits from a very large single push. No files are written: the streak job used
+to append rows to a Markdown log, and it no longer does, because only the square
 matters.
 
 ## Quick start: the streak
@@ -171,6 +174,7 @@ bun run art graph           # what the graph looks like right now
 bun run art plan            # the drawing on its own
 bun run art preview         # before and after, and what would be pushed
 bun run art apply           # push it (asks first)
+bun run art refresh         # re-read the graph and push only what is missing
 bun run editor              # browser editor with a live profile preview
 ```
 
@@ -297,7 +301,7 @@ before and after
 
 source     ART_TEXT "HI"
 window     2025-06-01 (Sun) to 2025-08-16 (Sat)
-to push    149 commits in 1 packfile
+to push    149 commits in batches
 existing   40 contributions on the busiest day in the window
 
 before                          after
@@ -323,9 +327,34 @@ bun run art apply            # confirms first
 bun run art apply --yes      # skip the prompt
 ```
 
-One packfile, one request, however many commits. Re-running is close to
-idempotent: the script recomputes against the live calendar, so a second run
-finds the targets already met and pushes nothing.
+Commits are pushed in batches (500 per push by default; `--batch` changes it).
+Each batch is a separate push event. This is deliberate: GitHub can silently
+index only the newest commits when a single push contains thousands of them,
+which makes a drawing look like it is missing chunks. Batches keep every part of
+the mural inside the indexer's working set.
+
+Re-running is close to idempotent: the script recomputes against the live
+calendar, so a second run finds the targets already met and pushes nothing.
+
+#### If only part of the drawing appears
+
+GitHub's contribution index is asynchronous. If a large drawing shows only its
+last few letters, run:
+
+```bash
+bun run art refresh
+```
+
+`refresh` reads the calendar again and pushes only the days that are still
+missing, in batches. It never force-pushes and never re-sends commits that are
+already indexed, so it cannot double the parts of the drawing that did land.
+Wait a few minutes after a run before deciding it is missing; running `preview`
+again is the safe way to check.
+
+The trade-off is honest: `refresh` adds new commits for the shortfall. If GitHub
+later indexes the old, previously invisible commits too, those cells can read
+darker than intended. That is still better than re-pushing the whole history,
+which doubles every cell that was already indexed.
 
 ## Drawing over existing commits
 
@@ -359,7 +388,7 @@ bun run art preview --auto-levels
 
 ```text
 auto-levels: existing peak is 40, raising the ramp from 0,1,2,3,5 to 0,9,18,27,45
-to push    1394 commits in 1 packfile
+to push    1394 commits in batches
 
 after
      Jun  Jul Aug
@@ -481,7 +510,9 @@ The commit encoder is pinned against real git: the object ids in
 ## Limits and footguns
 
 - **Push size, not request count.** The packfile means commit count no longer
-  costs requests. `COMMITS_PER_DAY` caps at 500 and a cell caps at 100 commits
+  costs requests. The art commands still cap each push at 500 commits by default
+  (`--batch`) because GitHub's contribution indexer can under-count one huge
+  push. `COMMITS_PER_DAY` caps at 500 and a cell caps at 100 commits
   for taste, not for Cloudflare.
 - **Art is one-way.** A painted cell can only be made darker. Changing a drawing
   means force-pushing the canvas away, which is why art belongs in a throwaway
